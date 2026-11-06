@@ -85,6 +85,20 @@ check('the persona no longer carries the shipped delegation body',
 check('the persona still carries ptc\'s own text',
   persona.includes(composePtcPersona().slice(0, 400)))
 
+// The shipped `# Delegation` section ends with a global approval rule that upstream
+// happens to place under that heading. Replacing the whole body used to delete it,
+// and no other section restates it — `# Git` covers only commit/push authorization.
+// Asserted verbatim and in place, so a future change to the boundary logic that
+// drops it again fails here rather than in a live run that overwrites a file.
+const approval = 'For actions that are hard to reverse'
+check('the approval paragraph survives the delegation replacement',
+  persona.includes(approval))
+check('the approval paragraph stays after the replacement body',
+  persona.indexOf(approval) > persona.indexOf(body) - 1)
+check('the approval paragraph is still inside the Delegation section',
+  persona.indexOf(approval) < persona.indexOf('# Git')
+  && persona.indexOf(approval) > persona.indexOf('#' + ' Delegation'))
+
 // Every removed name must be one the shipped persona used to promise, so an entry
 // that no longer appears anywhere fails here instead of silently shrinking the list.
 const ptcPersona = composePtcPersona()

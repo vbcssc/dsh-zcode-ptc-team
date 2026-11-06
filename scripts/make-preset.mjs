@@ -130,6 +130,18 @@ export const DELEGATION_HEADING = '# Delegation'
 const NEXT_HEADING = '# Git'
 
 /**
+ * Start of the policy paragraph that closes the shipped `# Delegation` section.
+ *
+ * It is not about delegation — it is the global rule for hard-to-reverse and
+ * outward-facing actions — but upstream places it under that heading. Replacing the
+ * whole body would delete it, and nothing else in the prompt re-states it: the
+ * `# Git` section that follows covers only commit/push authorization. So the
+ * replacement body owns the text *before* this anchor and this paragraph survives
+ * verbatim.
+ */
+const APPROVAL_ANCHOR = 'For actions that are hard to reverse'
+
+/**
  * Column the delegation group's rows start at, and the column their `disabled:` line
  * must start at — one level deeper, as siblings of `id:`/`name:` inside the row map.
  */
@@ -137,23 +149,29 @@ const ROW_INDENT = 14
 const GATE_INDENT = 16
 
 /**
- * Replace the persona's `# Delegation` body with the Team version.
+ * Replace the persona's `# Delegation` body, keeping the policy paragraph that closes it.
  *
  * The section is delimited by its own heading and the next one rather than by line
  * count, so a change to the shipped section surfaces as a failed match instead of a
  * silently truncated persona. The heading stays and the replacement owns only the
- * body, which is what stops the body file from adding a section of its own.
+ * text before {@link APPROVAL_ANCHOR}; everything from that anchor to the next
+ * heading is carried through untouched, because it is a global approval rule that
+ * upstream happens to place under this heading and nothing else in the prompt
+ * restates it.
  * @param persona - the complete persona text.
  * @param body - the replacement body, without the heading.
- * @returns the persona with only that section's body replaced.
- * @throws when either heading is missing or out of order, the body is empty, or the
- *   body repeats the heading.
+ * @returns the persona with the delegation prose replaced and the policy paragraph kept.
+ * @throws when either heading is missing or out of order, {@link APPROVAL_ANCHOR} is
+ *   missing, the body is empty, or the body repeats the heading.
  */
 export function replaceDelegationSection(persona, body) {
   const replacement = body.replace(/\s+$/, '')
   if (replacement.trim().length === 0) throw new Error('text/persona-delegation.md is empty')
   if (replacement.startsWith(`${DELEGATION_HEADING}\n`) || replacement === DELEGATION_HEADING) {
     throw new Error(`text/persona-delegation.md must not repeat the "${DELEGATION_HEADING}" heading`)
+  }
+  if (replacement.includes(APPROVAL_ANCHOR)) {
+    throw new Error('text/persona-delegation.md must not restate the approval paragraph; it is carried through')
   }
   const start = persona.indexOf(`${DELEGATION_HEADING}\n`)
   if (start === -1) throw new Error(`persona has no "${DELEGATION_HEADING}" heading`)
@@ -162,7 +180,18 @@ export function replaceDelegationSection(persona, body) {
 
   const original = persona.slice(start, end)
   const heading = original.slice(0, original.indexOf('\n\n') + 2)
-  const swapped = `${heading}${replacement}\n\n`
+  // The retained tail starts at the anchor, so the paragraph and its trailing
+  // blank line survive byte for byte. A missing anchor means upstream moved the
+  // paragraph out of this section, and silently replacing it would then be safe —
+  // but silently *keeping* a delegation paragraph would not, so fail instead of
+  // guessing which happened.
+  const tailAt = original.indexOf(APPROVAL_ANCHOR)
+  if (tailAt === -1) {
+    throw new Error(`"${APPROVAL_ANCHOR}" not found inside the "${DELEGATION_HEADING}" section; `
+      + 'the shipped persona changed layout and the retained tail must be re-derived, not assumed')
+  }
+  const tail = original.slice(tailAt)
+  const swapped = `${heading}${replacement}\n\n${tail}`
   const next = `${persona.slice(0, start)}${swapped}${persona.slice(end)}`
   // Fold back: restoring the original section must recover the input exactly.
   if (next.replace(swapped, original) !== persona) {
