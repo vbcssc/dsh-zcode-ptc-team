@@ -8,11 +8,19 @@ Team 的 `spawn_teammate`。
 
 `dsh-zcode-ptc` 同时挂着两套委派机制：`subagent` / `subagent_fork` /
 `subagent_explore` / `subagent_general`，以及 Agent Team 的 `spawn_teammate`。两者都能
-把工作交出去，但语义不同——
+把工作交出去，但记账方式不同——
 
-* 子代理是**一次性的**：拿到 brief，跑完，结果返回，会话结束。
-* Team 成员是**持久的**：有名字、在名册里、可以被 `send_message` 再次唤起、可以记进共享
-  任务板。
+* 子代理按 **UUID 寻址**，只能和直接父/直接子说话（消息拓扑是树），没有共享任务板；委派时
+  可指定 `agent_preset` 与独立模型。
+* Team 成员按**名字寻址**，同一 Team 内任意成员可互相 `send_message`（全连接），有
+  `team_task_*` 任务板与 `wait_agent`，名册写进 Lead 的会话日志，重启后能重建；但只有 Lead
+  能建人，且不能给成员指定 preset 或模型。
+
+注意两者**共用同一个执行引擎**：`TeamService` 的 `inject` 里就有 `subagents`，
+`spawn_teammate` 最终调 `ctx.subagents.startActivation()`。不是两套运行时，是同一引擎上的
+两套编排层。也正因为如此，"子代理一次性、Team 持久"是错的——`spawn` provider 有
+`prepareContinuable()`，子代理 idle 后同样能被 `send_message` 唤起、能冷恢复；只有
+`codex`/`claude-code` 这类没有该能力的外部后端才真的不能再续。
 
 两套并存时，模型没有依据在它们之间选，实测会退化成"用第一个想起来的那个"，而 persona
 里关于委派的长段落只讲子代理，等于默许了那个选择。
@@ -21,7 +29,8 @@ Team 的 `spawn_teammate`。
 
 ## 它做了什么
 
-相对 `dsh-zcode-ptc` 两处改动，都由生成器写进 `cordis.patch.yml`：
+相对 `dsh-zcode-ptc` 三处改动。前两处由生成器写进 `cordis.patch.yml`，第三处是一个插件
+行加它自己的源码：
 
 **1. 六行委派工具被门控**（`disabled: true`，行仍在，只是不挂载）
 
@@ -46,6 +55,20 @@ Team 的 `spawn_teammate`。
 
 字面量那句「`subagent` 的名字在别处还会出现」必须留着——PTC 引导段（`# Calling tools`）
 原文就用 `subagent` 举例说明"只读作选哪个工具，不是怎么调"，改它就得改继承来的那段。
+
+**3. 新增 `src/brief.js`（`zcode-ptc-team:brief` 段）**
+
+`zcode-ptc:team` 讲了名册从只有 Lead 开始、以及怎么建人，但没讲一个 teammate 的 `prompt`
+里必须有什么。成员的 brief 写漏了，失败方式和子代理不同：它看不到上下文，纠错要等任务
+交出坏结果之后。
+
+这段讲四要点（目标与路径、验收条件、约束、汇报节奏），并重点展开第四条：**边干边报**。
+理由不是礼貌，是时序——晚到的事实改不了已经建立在它上面的计划；这一点双向成立，Lead
+也要在前提变化时立刻 `send_message` 成员，而不是等它的结果。同时明确排除"进度流水账"
+（只说还在干活、不说发现了什么），否则「多汇报」会退化成噪声。
+
+这段 Lead 和 teammate **都会读到**（子继承父 preset 的段落），所以措辞必须对称，不能写成
+"你指示它汇报"。
 
 ## 装配结果
 
@@ -132,7 +155,8 @@ npm run preset
 npm run check    # 18 项：门控位置、provider 行未被门控、身份重贴、brief 行、
                  #       persona 正文替换、再生成字节一致。任何机器可跑
 npm run unit     # brief 段的门控（有 agentTeams 渲染全文、没有则空）、名称与序号、
-                 # 且不重复 zcode-ptc:team 已说的建队规则
+                 # 四要点都在、汇报节奏是第 4 点且双向、排除进度流水账、不重复
+                 # zcode-ptc:team 已说的建队规则
 npm run verify   # 真装真起，读活注册表（需要磁盘上可解析的 dsh 安装）
 ```
 

@@ -58,4 +58,20 @@ assert.equal(withoutTeam.text(), '', 'a scope without agentTeams renders nothing
 assert.match(SECTION_TEXT, /prompt\b/, 'must say what a teammate prompt carries')
 assert.ok(SECTION_TEXT.includes('spawn_teammate') === false, 'formation stays in `zcode-ptc:team`')
 
+// The reporting cadence is the reason this section exists beyond the brief fields.
+// It is asserted on the three things that make it actionable, because each one was
+// an early draft that read as advice rather than as an instruction:
+//   - it is item 4 of the brief, so it reaches the teammate at creation;
+//   - it says not to hold findings for the summary, which is the observed default;
+//   - it runs both ways, because a Lead that only demands reports gets a monologue.
+assert.match(SECTION_TEXT, /^4\. The reporting cadence\./m,
+  'the cadence is one of the four brief parts, not an aside')
+assert.match(SECTION_TEXT, /not to hold it for the final summary/,
+  'must say not to defer findings to the final summary')
+assert.match(SECTION_TEXT, /both directions/, 'must apply to the Lead as well as the teammate')
+assert.match(SECTION_TEXT, /does not end the sender's turn/,
+  'must say a mid-task message is not a result, or the two-way rule reads as an interruption')
+assert.match(SECTION_TEXT, /must not be is a progress report/,
+  'must exclude bare progress chatter, which is what an unqualified cadence rule produces')
+
 process.stdout.write('unit-brief: ok\n')
