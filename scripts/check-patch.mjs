@@ -15,7 +15,7 @@
  *      driver behind it;
  *   3. the preset is re-stamped with this bundle's identity, so two presets do not
  *      share one `id` and make one of them unselectable;
- *   4. the brief row is present and points at this package's subpath export;
+ *   4. neither this bundle nor the one it derives from mounts a Team prompt row;
  *   5. the persona carries the replacement delegation body and not the shipped one;
  *   6. regenerating reproduces the file byte for byte.
  */
@@ -69,13 +69,22 @@ for (const id of ['subagent-spawn-in-process', 'subagent-fork-in-process']) {
   check(`provider row \`${id}\` is not gated by this preset`, !patch.includes(`- id: ${id}\n`))
 }
 
+// The nine Team tools belong to this preset. Without this row the preset is a Team
+// preset with a Team persona and no way to build a roster.
+check('the Team tool row is mounted by this preset',
+  patch.split('\n').filter(line => line === '          - id: agent-team-tools').length === 1
+  && patch.includes("            name: 'dsh-agent-team-tools'\n"))
 check(`the preset row is \`${PRESET.rowId}\``, patch.includes(`    - id: ${PRESET.rowId}\n`))
 check(`the preset id is \`${PRESET.id}\``, patch.includes(`        id: ${PRESET.id}\n`))
 check('ptc\'s preset identity is gone',
   !patch.includes(`        id: ${PTC_PRESET.id}\n`) && !patch.includes(`    - id: ${PTC_PRESET.rowId}\n`))
-check('the brief row points at this package\'s subpath export',
-  patch.includes('          - id: zcode-ptc-team-brief\n')
-  && patch.includes("            name: 'dsh-zcode-ptc-team/brief'\n"))
+// Team prompt text comes from `dsh-agent-team-tools`, which serves the presets it
+// lists. Both prompt rows this bundle used to mount are gone; a second roster rule
+// beside the tools that enforce it is how the rule drifts.
+check('no Team prompt row is mounted by this preset',
+  !patch.includes('zcode-ptc-team-brief')
+  && !patch.includes("name: 'dsh-zcode-ptc-team/brief'")
+  && !patch.includes("name: 'dsh-zcode-ptc/team'"))
 
 const body = readFileSync(DELEGATION_FILE, 'utf8').replace(/\s+$/, '')
 const persona = composePersona()

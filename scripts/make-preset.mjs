@@ -80,14 +80,14 @@ export const PRESET = {
 /**
  * Delegation tool rows this mode gates off.
  *
- * `tool-subagent-control` and `tool-subagent-list-agents` are included because the
- * Team tool row registers `send_message`, `interrupt_agent`, and `list_agents` too:
- * leaving the shipped pair mounted would register those names twice, and the second
- * registration throws at load.
+ * `tool-subagent-control` is included because the Team tool row registers
+ * `send_message`, `interrupt_agent`, and `list_agents` too: leaving the shipped row
+ * mounted would register those names twice, and the second registration throws at
+ * load. Since 0.2.2-rc.1 that one row registers all three; the separate
+ * `tool-subagent-list-agents` row no longer exists upstream.
  */
 export const DISABLED_ROWS = [
   'tool-subagent-control',
-  'tool-subagent-list-agents',
   'tool-subagent',
   'tool-subagent-fork',
   'tool-subagent-zcode-explore',
@@ -109,13 +109,12 @@ export const REMOVED_TOOL_NAMES = [
 ]
 
 /**
- * The tool names two gated rows also registered, and that `tool-agent-team` supplies.
+ * The tool names the gated row also registered, and that `tool-agent-team` supplies.
  *
- * `tool-subagent-control` registered `send_message` / `interrupt_agent` and
- * `tool-subagent-list-agents` registered `list_agents`; the Team row registers all
- * three itself, which is why those rows are gated rather than left mounted — the
- * second registration of a name throws. They must be present exactly once, so
- * verification checks presence, not absence.
+ * `tool-subagent-control` registered `send_message` / `interrupt_agent` /
+ * `list_agents`; the Team row registers all three itself, which is why that row is
+ * gated rather than left mounted — the second registration of a name throws. They
+ * must be present exactly once, so verification checks presence, not absence.
  */
 export const TEAM_TOOL_NAMES = [
   'spawn_teammate',
@@ -293,41 +292,38 @@ export function annotateHeader(text) {
 }
 
 /**
- * Append this bundle's own plugin row after the last row `dsh-zcode-ptc` appends.
- *
- * `ptc`'s render fixes its own row group, so this row cannot be passed in. It is
- * inserted directly after the `zcode-ptc-team` row, which keeps the three PTC rows
- * together and puts the brief section's row last in the preset's plugin list — the
- * order sections register in does not matter, since each declares its own `order`.
- * @param text - the rendered patch.
- * @returns the patch with one more indent-10 row.
- * @throws when the anchor row is not found verbatim.
- */
-export function appendBriefRow(text) {
-  const anchor = [
-    "          - id: zcode-ptc-team",
-    "            name: 'dsh-zcode-ptc/team'",
-    '',
-  ].join('\n')
-  if (!text.includes(anchor)) throw new Error('anchor row `zcode-ptc-team` not found in render output')
-  const row = [
-    '          - id: zcode-ptc-team-brief',
-    "            name: 'dsh-zcode-ptc-team/brief'",
-    '',
-  ].join('\n')
-  return text.replace(anchor, `${anchor}${row}`)
-}
-
-/**
  * Render the bundle patch.
  * @param args - the derived child list, persona, source text, and its location.
  * @returns the complete patch file text.
  */
 export function render(args) {
   const { patched } = disableDelegationRows(renderPtc(args))
-  return annotateHeader(renamePreset(appendBriefRow(patched)))
+  return annotateHeader(renamePreset(appendTeamToolsRow(patched)))
 }
 
+/**
+ * Append the Agent Team tool row after the last row this preset lists.
+ *
+ * The nine Team tools belong to this preset, not to the profile: the row is mounted
+ * here, in the Agent's own scope, so no other mode can pick it up and this preset
+ * keeps its delegation rows gated off instead of colliding with them. The prompt
+ * text arrives with the same row.
+ * @param text - the rendered patch.
+ * @returns the patch with one more indent-10 row.
+ * @throws when the anchor row is not found verbatim.
+ */
+export function appendTeamToolsRow(text) {
+  const anchor = [
+    '          - id: zcode-ptc-lead',
+    "            name: 'dsh-zcode-ptc/lead'",
+  ].join('\n')
+  if (!text.includes(anchor)) throw new Error('team tools row anchor not found in render output')
+  const row = [
+    '          - id: agent-team-tools',
+    "            name: 'dsh-agent-team-tools'",
+  ].join('\n')
+  return text.replace(anchor, `${anchor}\n${row}`)
+}
 const isMain = process.argv[1] !== undefined && resolve(process.argv[1]) === resolve(import.meta.filename)
 if (isMain) {
   const { repo, file } = standardSource()

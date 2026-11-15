@@ -56,7 +56,11 @@ Team 的 `spawn_teammate`。
 字面量那句「`subagent` 的名字在别处还会出现」必须留着——PTC 引导段（`# Calling tools`）
 原文就用 `subagent` 举例说明"只读作选哪个工具，不是怎么调"，改它就得改继承来的那段。
 
-**3. 新增 `src/brief.js`（`zcode-ptc-team:brief` 段）**
+**3. ~~新增 `src/brief.js`（`zcode-ptc-team:brief` 段）~~ —— 已撤（2026-11-09）**
+
+下面这段描述的是撤掉之前的设计。段落文本已移交给 `dsh-agent-team-tools`：它通过 `activePresets`
+把 `team:formation` 与 `team:brief` 只发给 `zcode-ptc-team`，本包再挂一份就是同一条规则的第二处。
+本包现在只贡献组合（门控、身份、persona 替换），不贡献提示词段落。
 
 `zcode-ptc:team` 讲了名册从只有 Lead 开始、以及怎么建人，但没讲一个 teammate 的 `prompt`
 里必须有什么。成员的 brief 写漏了，失败方式和子代理不同：它看不到上下文，纠错要等任务
@@ -69,6 +73,13 @@ Team 的 `spawn_teammate`。
 
 这段 Lead 和 teammate **都会读到**（子继承父 preset 的段落），所以措辞必须对称，不能写成
 "你指示它汇报"。
+
+**Team 工具行**：本预设的子列表末尾挂 `- id: agent-team-tools` / `name: 'dsh-agent-team-tools'`，
+把九个 Team 工具与四段提示词装进这个 Agent 的作用域；`check-patch` 里有一条 "the Team tool row is
+mounted by this preset" 守着它。运行时（`agent-team`）与面板（`ui-agent-team`）由
+`dsh-agent-team-tools` 的 bundle 在 profile 级插入——那是进程级服务，进预设会变成每个 Agent
+一份名册，Lead 与队友就互相看不见了。
+
 
 ## 装配结果
 
@@ -96,7 +107,6 @@ await tools.wait_agent({ target: 'parser-fix' })
 
 所以本 preset 的委派能力取决于 profile。提示词对此**如实陈述**而不是许诺：
 
-* `src/brief.js` 的段落门控在 `agentTeams` 服务上——没有该服务时渲染空串。
 * persona 的替换正文指向"上一节"，而上一节（`zcode-ptc:team`，继承自
   `dsh-zcode-ptc`）在没有 Team 运行时时说的是「本部署没有任何委派机制，工作是你自己的」。
 
@@ -137,7 +147,7 @@ npm run preset
 
 1. 按 id 给六行加 `disabled: true`；
 2. 把 preset 身份换成 `zcode-ptc-team`；
-3. 追加自己的 `zcode-ptc-team-brief` 行。
+3. ~~追加自己的 `zcode-ptc-team-brief` 行~~ —— 已撤，本包不再挂任何提示词行。
 
 因此 `dsh-zcode` 与 `dsh-zcode-ptc` 的断言（persona 替换只动 `prefix:` 行、shell 门只动
 `disabled:` 行、loader tag 数不变、顶层行 id 不变）仍然全部执行，不必在这里重述第三遍。
@@ -152,15 +162,12 @@ npm run preset
 ## 验证
 
 ```sh
-npm run check    # 18 项：门控位置、provider 行未被门控、身份重贴、brief 行、
+npm run check    # 21 项：门控位置、provider 行未被门控、身份重贴、无提示词行残留、
                  #       persona 正文替换、再生成字节一致。任何机器可跑
-npm run unit     # brief 段的门控（有 agentTeams 渲染全文、没有则空）、名称与序号、
-                 # 四要点都在、汇报节奏是第 4 点且双向、排除进度流水账、不重复
-                 # zcode-ptc:team 已说的建队规则
 npm run verify   # 真装真起，读活注册表（需要磁盘上可解析的 dsh 安装）
 ```
 
-`npm run check` 与 `npm run unit` 在**任何**机器上都能跑，只读文件与源码。
+`npm run check` 在**任何**机器上都能跑，只读文件与源码。
 `npm run verify` 需要能 `discoverInstallAnchor()` 定位到磁盘上的 dsh 包；本机 dsh 跑在
 `app.asar` 里，该脚本在这里会直接抛 `cannot locate the dsh installation`——不是本包的缺陷，
 `dsh-zcode-ptc` 的同名脚本在本机同样抛。

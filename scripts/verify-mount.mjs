@@ -3,9 +3,10 @@
  * verify-mount.mjs — does a real dsh boot ACCEPT this bundle, ACTIVATE the preset,
  * and actually offer the Agent Team tools instead of the subagent ones?
  *
- * `unit-brief.mjs` proves the section's gate on a stand-in context. That is
- * necessary and not sufficient: the gate can be right while the composition is
- * wrong. Four failure modes are invisible to it —
+ * The brief section moved to `dsh-agent-team-tools`, so this bundle mounts no prompt
+ * row of its own; what it contributes is the composition. Checking the composition is
+ * necessary and not sufficient: the gate can be right while the composition is wrong.
+ * Four failure modes are invisible to it —
  *
  *   1. the six gated rows are still mounted, because `disabled: true` landed at the
  *      wrong indent or on a row id the preset does not have;
@@ -74,10 +75,16 @@ function check(label, ok, detail) {
 /**
  * Read the tool names out of the `interface ToolArgsMap` block in the assembled prompt.
  *
- * That block is the SDK declaration section: one `name: {` member per tool the model
- * can reach through `tools.<name>`. Parsing it is reading the artifact the model
- * receives, which is stronger evidence than asking a service what it would have
- * offered.
+ * That block is the SDK declaration section: one member per tool the model can reach
+ * through `tools.<name>`. Parsing it is reading the artifact the model receives,
+ * which is stronger evidence than asking a service what it would have offered.
+ *
+ * A tool WITH parameters renders as `name: {`; a tool WITHOUT any renders as
+ * `name: JsonValue;`. Matching only the first form silently drops every zero-argument
+ * tool from the roster — `list_agents` was reported missing for exactly that reason,
+ * while `send_message` next to it parsed fine. Both forms are therefore accepted,
+ * and the index-signature line `[K in ToolName]:` is excluded by requiring the member
+ * to start with a lowercase identifier.
  * @param text - the concatenated section text.
  * @returns the declared tool names, or an empty list when the block is absent.
  */
@@ -85,7 +92,7 @@ function declaredToolNames(text) {
   const start = text.indexOf('interface ToolArgsMap {')
   if (start === -1) return []
   const rest = text.slice(start)
-  return [...rest.matchAll(/^ {2}([a-z_][a-z0-9_]*): \{/gm)].map(match => match[1])
+  return [...rest.matchAll(/^ {2}([a-z_][a-z0-9_]*): /gm)].map(match => match[1])
 }
 
 /**
@@ -99,7 +106,10 @@ function declaredToolNames(text) {
 function installInto(dir) {
   const target = join(dir, 'node_modules', 'dsh-zcode-ptc-team')
   rmSync(target, { recursive: true, force: true })
-  for (const entry of ['package.json', 'src', 'text']) {
+  // `cordis.patch.yml` is part of the installed package: `package.json`'s
+  // `dsh.bundle.patch` points at it, so a copy without it is not the package a real
+  // install would produce.
+  for (const entry of ['package.json', 'src', 'text', 'cordis.patch.yml']) {
     copyTree(join(ROOT, entry), join(target, entry))
   }
   return target
@@ -129,17 +139,26 @@ async function main() {
   writeFileSync(join(dir, 'cordis.patch.yml'), '[]\n')
   writeFileSync(join(dir, 'pnpm-workspace.yaml'), 'packages:\n  - .\n\nnodeLinker: hoisted\nautoInstallPeers: false\n')
 
-  // The sibling bundles are symlinked, not copied: they are checkouts under active
-  // edit, and a copy would verify a stale render of their rows.
+  // The sibling bundles must be laid in as PACKAGES: this preset names their rows by
+  // package specifier (`dsh-zcode-mode/situation`, `dsh-zcode-ptc/lead`), and ESM
+  // resolution ignores `NODE_PATH`, so a link anywhere else does not help — the row
+  // stays pending and the only symptom is `never started`.
+  //
+  // Copied, not symlinked: a Windows symlink needs a privilege this runner does not
+  // have (EPERM), while a copy needs none. Only the entries a package needs are
+  // copied — `node_modules` is a junction to the shared dependency store and
+  // recursing into it would clone the whole install.
   for (const [name, from] of [
-    ['dsh-zcode-mode', '../../dsh-zcode'],
-    ['dsh-zcode', '../../dsh-zcode'],
-    ['dsh-zcode-ptc', '../../dsh-zcode-ptc'],
+    ['dsh-zcode-mode', 'dsh-zcode'],
+    ['dsh-zcode', 'dsh-zcode'],
+    ['dsh-zcode-ptc', 'dsh-zcode-ptc'],
   ]) {
     const link = join(dir, 'node_modules', name)
     rmSync(link, { recursive: true, force: true })
-    mkdirSync(dirname(link), { recursive: true })
-    copyTree(resolve(ROOT, from), link)
+    for (const entry of ['package.json', 'src', 'text', 'cordis.patch.yml']) {
+      const source = join(resolve(ROOT, '..', from), entry)
+      if (existsSync(source)) copyTree(source, join(link, entry))
+    }
   }
 
   // The gates are only in the patch; a row whose `disabled:` landed at the wrong
@@ -155,13 +174,24 @@ async function main() {
 
   const target = installInto(dir)
   check('the bundle is laid into the profile as an installed package',
-    existsSync(join(target, 'src', 'brief.js')), join(target, 'src', 'brief.js'))
+    existsSync(join(target, 'cordis.patch.yml')), join(target, 'cordis.patch.yml'))
   // The generated patch is replayed as the profile layer, which is the composition
   // the boot reads — the same layer a `dsh plugin` install would apply.
-  writeFileSync(join(dir, 'cordis.patch.yml'), readFileSync(PRESET_PATH, 'utf8'))
+  //
+  // Appended to it: the PTC runtime implementation. Nothing in the base or web-app
+  // bundle provides `ptcRuntime`, and the PTC executor row injects it — without this
+  // row the executor stays pending, the scope silently keeps the deployment's native
+  // executor, and the only symptom is a native tool list where `run_code` was
+  // expected. The real `web` profile mounts the same package as row `ptc-runtime`.
+  writeFileSync(join(dir, 'cordis.patch.yml'), [
+    readFileSync(PRESET_PATH, 'utf8').replace(/\s+$/, ''),
+    '- id: ptc-runtime',
+    "  name: '@deepseek-ai/dsh-ptc-runtime-node'",
+    '',
+  ].join('\n'))
   // The install above is a COPY; a future change that restored a hard link would
   // otherwise silently write into this checkout.
-  assertDetached(join(target, 'src', 'brief.js'), join(ROOT, 'src', 'brief.js'))
+  assertDetached(join(target, 'cordis.patch.yml'), join(ROOT, 'cordis.patch.yml'))
 
   const { ctx } = await bootProfile({ launcher, dir, home: HOME, anchor, cwd: ROOT })
 
@@ -172,8 +202,13 @@ async function main() {
   check('the preset activated without diagnostics', row?.broken === undefined, row?.broken)
 
   const live = await readPresetLive(ctx, PRESET.id)
+  // `offeredTools` is the assembly, i.e. what the model is handed; `live.tools` is
+  // `tools.schemas()`, the raw registry projection, which since 0.2.2 never contains
+  // the transport because it lives on the selected executor rather than in the
+  // registry.
   check('an Agent under this preset is offered run_code alone',
-    live.tools.length === 1 && live.tools[0] === 'run_code', `offered: ${live.tools.join(', ')}`)
+    live.offeredTools.length === 1 && live.offeredTools[0] === 'run_code',
+    `offered: ${live.offeredTools.join(', ')} / registered: ${live.tools.join(', ')}`)
 
   // The visible tool view is `run_code` alone, so `schemas()` cannot show the
   // roster and the model-visible declaration block is where the gates become
@@ -189,8 +224,10 @@ async function main() {
     `still declared: ${leaked.join(', ')}`)
 
   const sectionNames = live.assembly.sections.map(section => section.name)
-  check('the brief section is in the assembly',
-    sectionNames.includes('zcode-ptc-team:brief'), `sections: ${sectionNames.join(', ')}`)
+  // The brief section now arrives with `dsh-agent-team-tools`, which this verify
+  // profile does not install; what this bundle must not do is bring its own copy.
+  check('no Team prompt section is mounted by this bundle',
+    !sectionNames.some(name => name.endsWith(':brief')), `sections: ${sectionNames.join(', ')}`)
   check('the PTC calling-convention section is still there',
     sectionNames.some(name => name.includes('ptc')), `sections: ${sectionNames.join(', ')}`)
 
@@ -202,8 +239,12 @@ async function main() {
     live.persona !== undefined && !live.persona.includes('Two named subagents are available'),
     'the shipped `# Delegation` body is still present')
 
+  try { rmSync(HOME, { recursive: true, force: true }) } catch { /* best effort */ }
   process.stdout.write(`\n${passed.length} passed, ${failures.length} failed\n`)
-  if (failures.length > 0) process.exitCode = 1
+  // The booted composition leaves a listening web server and its workers behind, so
+  // the checks finishing is not the process finishing: without an explicit exit this
+  // gate prints its verdict and then hangs, which every runner reports as a timeout.
+  process.exit(failures.length === 0 ? 0 : 1)
 }
 
 await main()

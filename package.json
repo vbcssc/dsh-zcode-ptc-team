@@ -11,7 +11,6 @@
   "main": "src/index.js",
   "exports": {
     ".": "./src/index.js",
-    "./brief": "./src/brief.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
   },
@@ -30,12 +29,12 @@
   "scripts": {
     "preset": "node scripts/make-preset.mjs",
     "check": "node scripts/check-patch.mjs",
-    "unit": "node scripts/unit-brief.mjs",
     "verify": "node scripts/verify-mount.mjs"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.0.5",
+    "@deepseek-ai/cordis": "~4.1.0",
     "dsh-zcode-ptc": "*",
-    "dsh-zcode": "*"
+    "dsh-zcode": "*",
+    "dsh-agent-team-tools": "*"
   }
 }

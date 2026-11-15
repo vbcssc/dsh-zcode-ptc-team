@@ -59,12 +59,11 @@ Git Bash 里必须带 `MSYS2_ARG_CONV_EXCL=*`，否则 `node_modules\...` 的反
 dsh --profile desktop --dump-config | grep -n "zcode-ptc-team"
 ```
 
-应看到三条：
+应看到两条（提示词行已撤，Team 文字由 `dsh-agent-team-tools` 提供）：
 
 ```
     - id: preset-zcode-ptc-team
           - id: zcode-ptc-team
-          - id: zcode-ptc-team-brief
 ```
 
 再确认六个门控在位：
