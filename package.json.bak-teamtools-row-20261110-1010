@@ -1,0 +1,39 @@
+{
+  "name": "dsh-zcode-ptc-team",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ZCode PTC Team 模式 — PTC 呈现 + 只有一条委派通道：subagent 系列工具在本 preset 里全部关闭，分派工作只能用 Agent Team 的 spawn_teammate；不改动 Harness 源码。",
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "files": [
+    "src",
+    "text",
+    "cordis.patch.yml",
+    "INSTALL.md",
+    "README.md"
+  ],
+  "scripts": {
+    "preset": "node scripts/make-preset.mjs",
+    "check": "node scripts/check-patch.mjs",
+    "verify": "node scripts/verify-mount.mjs"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.1.0",
+    "dsh-zcode-ptc": "*",
+    "dsh-zcode": "*"
+  }
+}

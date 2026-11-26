@@ -89,6 +89,14 @@ check('no Team prompt row is mounted by this preset',
 const body = readFileSync(DELEGATION_FILE, 'utf8').replace(/\s+$/, '')
 const persona = composePersona()
 check('the persona carries the replacement delegation body', persona.includes(body))
+// The replacement body must keep its own last rule: when no team runtime is mounted, the
+// agent does the work itself. Dropping it leaves a preset that tells the model to delegate
+// and gives it no move when it cannot — and the check above cannot see that, because it
+// compares the persona against the same file it reads.
+check('the replacement body tells the model to do the work itself when no team is mounted',
+  /没有挂载团队运行时/.test(body)
+    && /自己做这件事/.test(body)
+    && /根本没有委派机制/.test(body))
 check('the persona no longer carries the shipped delegation body',
   !persona.includes('Two named subagents are available'))
 check('the persona still carries ptc\'s own text',
@@ -99,7 +107,7 @@ check('the persona still carries ptc\'s own text',
 // and no other section restates it — `# Git` covers only commit/push authorization.
 // Asserted verbatim and in place, so a future change to the boundary logic that
 // drops it again fails here rather than in a live run that overwrites a file.
-const approval = 'For actions that are hard to reverse'
+const approval = '对于难以撤回'
 check('the approval paragraph survives the delegation replacement',
   persona.includes(approval))
 check('the approval paragraph stays after the replacement body',

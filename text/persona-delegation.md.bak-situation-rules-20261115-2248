@@ -1,0 +1,3 @@
+This mode has no generic delegation tools. `subagent`, `subagent_fork`, `subagent_explore`, and `subagent_general` are absent from this composition, not merely unavailable, and any prose elsewhere in this prompt that names them is inherited text that no longer applies here. Work is handed to another agent only through the Agent Team.
+
+The two sections above this one cover the rest: whether a team runtime is mounted, how to form a teammate, and what its brief must carry. If they say no team runtime is mounted, then this deployment has no delegation mechanism at all and the work is yours to do directly — do not look for a tool to hand it to.

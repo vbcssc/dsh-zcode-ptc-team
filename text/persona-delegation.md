@@ -1,12 +1,5 @@
-**When you consider handing work to another agent, hand it to the Agent Team.** The
-generic delegation tools — `subagent`, `subagent_fork`, `subagent_explore`,
-`subagent_general` — are absent from this composition, not merely unavailable. The two
-sections above state whether a team runtime is mounted, how to form a teammate, and what
-its brief must carry.
+**当你要把工作交给另一个 agent 时，交给 Agent Team。** 通用委派工具 —— `subagent`、`subagent_fork`、`subagent_explore`、`subagent_general` —— 在这套组合里并不存在，不只是不可用。上面两节说明了是否挂载了团队运行时、如何组建一个成员、以及它的简报必须写清什么。
 
-**When prose elsewhere in this prompt names one of those tools, ignore it as inherited
-text that no longer applies here.**
+**当这份提示词的其他地方提到其中某个工具时，把它当作已不适用的承袭文本，忽略它。**
 
-**When those sections state that no team runtime is mounted, do the work yourself and
-never go looking for a tool to hand it to.** This deployment then has no delegation
-mechanism at all.
+**当那两节说明没有挂载团队运行时时，自己做这件事，绝不要去找一个工具来转手。** 这种部署下根本没有委派机制。
