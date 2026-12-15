@@ -32,7 +32,7 @@
     "verify": "node scripts/verify-mount.mjs"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.1.0",
+    "@deepseek-ai/cordis": "~4.2.0",
     "dsh-zcode-ptc": "*",
     "dsh-zcode": "*",
     "dsh-agent-team-tools": "*"
